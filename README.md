@@ -186,6 +186,17 @@ Add obstacles with `ObstacleEntity.circle(meepMeep, center, radius)` or
 `ObstacleEntity.rectangle(meepMeep, center, sizeX, sizeY)` (inches, field coordinates) via `MeepMeep#addEntity(Entity)`.
 They are transparent by default, so only the field background shows them. Pass a `Color` to draw them.
 
+For the BIOBUZZ field, `MeepMeep#addBiobuzzEntities()` adds the HIVE frame base bars and the four FLOWERS for
+`Background.FIELD_BIOBUZZ_OFFICIAL`.
+
+```java
+new MeepMeep(600)
+        .setBackground(MeepMeep.Background.FIELD_BIOBUZZ_OFFICIAL)
+        .addBiobuzzEntities()
+        .addEntity(myBot)
+        .start();
+```
+
 ### Notes:
 
 Default Bot Settings:

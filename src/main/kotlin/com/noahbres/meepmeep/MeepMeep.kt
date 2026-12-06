@@ -489,6 +489,11 @@ open class MeepMeep @JvmOverloads constructor(private val windowSize: Int, fps: 
         return this
     }
 
+    /** Adds the BIOBUZZ HIVE frame rails and FLOWERS as obstacles for collision detection. */
+    fun addBiobuzzEntities(): MeepMeep {
+        return BiobuzzField.addEntities(this)
+    }
+
     fun requestToAddEntity(entity: Entity): MeepMeep {
         requestedAddEntityList.add(entity)
         entityListDirty = true
