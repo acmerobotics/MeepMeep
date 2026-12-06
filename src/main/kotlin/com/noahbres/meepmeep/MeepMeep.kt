@@ -50,6 +50,20 @@ open class MeepMeep @JvmOverloads constructor(private val windowSize: Int, fps: 
 
     private val zIndexManager = ZIndexManager();
 
+    // Bumped whenever obstacles or bots change so paths can recompute their collisions.
+    var collisionVersion = 0
+        private set
+
+    val obstacles: List<ObstacleEntity>
+        get() = entityList.filterIsInstance<ObstacleEntity>()
+
+    val roadRunnerBots: List<RoadRunnerBotEntity>
+        get() = entityList.filterIsInstance<RoadRunnerBotEntity>()
+
+    fun notifyCollisionInputsChanged() {
+        collisionVersion++
+    }
+
     // TODO: Make custom dirty list that auto sorts
     // Returns true if entity list needs to be sorted
     private var entityListDirty = false
@@ -231,16 +245,19 @@ open class MeepMeep @JvmOverloads constructor(private val windowSize: Int, fps: 
 
         // Entities
         zIndexManager.setTagHierarchy(
+            "COLLISION_HIGHLIGHT_ENTITY",
             "RR_BOT_ENTITY",
             "TURN_INDICATOR_ENTITY",
             "MARKER_INDICATOR_ENTITY",
             "ACTION_ENTITY",
+            "OBSTACLE_ENTITY",
             "COMPASS_ENTITY",
             "AXES_ENTITY",
         )
 
         addEntity(DEFAULT_AXES_ENTITY)
         addEntity(DEFAULT_COMPASS_ENTITY)
+        addEntity(CollisionHighlightEntity(this))
     }
 
     fun start(): MeepMeep {
@@ -442,6 +459,9 @@ open class MeepMeep @JvmOverloads constructor(private val windowSize: Int, fps: 
         if (entity is RoadRunnerBotEntity)
             progressSliderMasterPanel.addRoadRunnerBot(entity)
 
+        if (entity is RoadRunnerBotEntity || entity is ObstacleEntity)
+            notifyCollisionInputsChanged()
+
         if (entity is EntityEventListener)
             entity.onAddToEntityList()
 
@@ -459,6 +479,9 @@ open class MeepMeep @JvmOverloads constructor(private val windowSize: Int, fps: 
 
         if (entity is RoadRunnerBotEntity)
             progressSliderMasterPanel.removeRoadRunnerBot(entity)
+
+        if (entity is RoadRunnerBotEntity || entity is ObstacleEntity)
+            notifyCollisionInputsChanged()
 
         if (entity is EntityEventListener)
             entity.onRemoveFromEntityList()

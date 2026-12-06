@@ -5,11 +5,14 @@ import com.noahbres.meepmeep.MeepMeep
 import com.noahbres.meepmeep.core.colorscheme.ColorScheme
 import com.noahbres.meepmeep.core.entity.ThemedEntity
 import com.noahbres.meepmeep.core.toScreenCoord
+import com.noahbres.meepmeep.core.util.CollisionUtil
 import com.noahbres.meepmeep.core.util.FieldUtil
 import java.awt.*
 import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.lang.RuntimeException
+import kotlin.math.ceil
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 sealed interface ActionStub {
@@ -91,10 +94,26 @@ fun actionTimeline(a: Action): ActionTimeline {
     return ActionTimeline(duration, timeline)
 }
 
-class ActionEntity(
+// Pose at the given time, or null if the timeline has no pose to report. Holds the final pose past the end.
+fun ActionTimeline.poseAt(time: Double): Pose2d? {
+    var last: Pose2d? = null
+    for ((beginTime, seg) in events) {
+        // Fill in the gap with the starting pose of the next segment.
+        if (beginTime > time) return seg[0.0]
+
+        val offset = time - beginTime
+        if (offset < seg.duration) return seg[offset]
+
+        last = seg[seg.duration]
+    }
+    return last
+}
+
+class ActionEntity @JvmOverloads constructor(
     override val meepMeep: MeepMeep,
     val actionTimeline: ActionTimeline,
-    private var colorScheme: ColorScheme
+    private var colorScheme: ColorScheme,
+    private val ownerBot: RoadRunnerBotEntity? = null
 ) : ThemedEntity {
     companion object {
         const val PATH_INNER_STROKE_WIDTH = 0.5
@@ -105,6 +124,10 @@ class ActionEntity(
         const val PATH_UNFOCUSED_OPACITY = 0.3
 
         const val SAMPLE_RESOLUTION = 1.2
+
+        const val COLLISION_SAMPLE_DT = 0.02
+        const val COLLISION_STROKE_WIDTH = 1.0
+        val COLLISION_COLOR = Color(230, 40, 40, 220)
     }
 
     private var canvasWidth = FieldUtil.CANVAS_WIDTH
@@ -125,6 +148,8 @@ class ActionEntity(
     private var currentSegment: TrajectoryActionStub? = null
 
     var trajectoryProgress: Double? = null
+
+    private var collisionVersion = meepMeep.collisionVersion
 
     init {
         redrawPath()
@@ -236,6 +261,53 @@ class ActionEntity(
 
         )
         gfx.draw(trajectoryDrawnPath)
+
+        gfx.stroke = BasicStroke(
+            FieldUtil.scaleInchesToPixel(COLLISION_STROKE_WIDTH).toFloat(),
+            BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND
+        )
+        gfx.color = COLLISION_COLOR
+        gfx.draw(collisionPath())
+    }
+
+    // Path through every sampled position where the robot footprint hits the perimeter, an obstacle,
+    // or another bot at the same moment in time.
+    private fun collisionPath(): Path2D.Double {
+        val path = Path2D.Double()
+        val bot = ownerBot ?: return path
+
+        val w = bot.width
+        val h = bot.height
+        val obstacles = meepMeep.obstacles
+        val others = meepMeep.roadRunnerBots.filter { it !== bot && it.currentActionTimeline != null }
+
+        val steps = ceil(actionTimeline.duration / COLLISION_SAMPLE_DT).toInt()
+        var prevHit = false
+
+        for (i in 0..steps) {
+            val t = min(i * COLLISION_SAMPLE_DT, actionTimeline.duration)
+            val pose = actionTimeline.poseAt(t) ?: continue
+
+            val hit = CollisionUtil.hitsPerimeter(pose, w, h) ||
+                    obstacles.any { it.collides(pose, w, h) } ||
+                    others.any {
+                        val otherPose = it.currentActionTimeline!!.poseAt(t) ?: return@any false
+                        CollisionUtil.hitsRobot(pose, w, h, otherPose, it.width, it.height)
+                    }
+
+            if (hit) {
+                val coord = pose.position.toScreenCoord()
+                if (prevHit) {
+                    path.lineTo(coord.x, coord.y)
+                } else {
+                    path.moveTo(coord.x, coord.y)
+                    path.lineTo(coord.x, coord.y)
+                }
+            }
+            prevHit = hit
+        }
+
+        return path
     }
 
     private fun redrawCurrentSegment() {
@@ -298,6 +370,11 @@ class ActionEntity(
     }
 
     override fun update(deltaTime: Long) {
+        if (collisionVersion != meepMeep.collisionVersion) {
+            collisionVersion = meepMeep.collisionVersion
+            redrawPath()
+        }
+
         currentSegment = if (trajectoryProgress == null) {
             null
         } else {

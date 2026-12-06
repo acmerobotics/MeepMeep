@@ -63,22 +63,7 @@ class RoadRunnerBotEntity(
 
         when {
             trajectorySequenceElapsedTime <= dt -> {
-                var segPose: Pose2d? = null
-                for ((beginTime, seg) in timeline) {
-                    // Fill in the gap with the starting pose of the next segment.
-                    if (beginTime > trajectorySequenceElapsedTime) {
-                        segPose = seg[0.0]
-                        break
-                    }
-
-                    val segmentOffsetTime = trajectorySequenceElapsedTime - beginTime
-                    if (segmentOffsetTime < seg.duration) {
-                        segPose = seg[segmentOffsetTime]
-                        break
-                    }
-                }
-
-                pose = segPose ?: Pose2d(0.0, 0.0, 0.0)
+                pose = currentActionTimeline!!.poseAt(trajectorySequenceElapsedTime) ?: Pose2d(0.0, 0.0, 0.0)
 
                 drive.poseEstimate = pose
 
@@ -133,7 +118,8 @@ class RoadRunnerBotEntity(
     fun runAction(action: Action) {
         val t = actionTimeline(action)
         currentActionTimeline = t
-        actionEntity = ActionEntity(meepMeep, t, colorScheme)
+        meepMeep.notifyCollisionInputsChanged()
+        actionEntity = ActionEntity(meepMeep, t, colorScheme, this)
     }
 
     fun setConstraints(constraints: Constraints) {

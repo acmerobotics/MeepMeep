@@ -12,14 +12,19 @@ import kotlin.math.atan2
 
 open class BotEntity(
     override val meepMeep: MeepMeep,
-    private var width: Double,
-    private var height: Double,
+    width: Double,
+    height: Double,
 
     var pose: Pose2d,
     private var colorScheme: ColorScheme,
     private val opacity: Double
 ) : ThemedEntity {
     override val tag = "DEFAULT_BOT_ENTITY"
+
+    var width: Double = width
+        private set
+    var height: Double = height
+        private set
 
     override var zIndex = 0
 

@@ -11,6 +11,7 @@ This repository is a fork of [MeepMeep](https://github.com/NoahBres/MeepMeep) th
   - [Poor Performance?](#poor-performance)
   - [Adding a second bot](#adding-a-second-bot)
   - [Pulling Specific Jitpack Commits](#pulling-specific-jitpack-commits)
+  - [Collision detection](#collision-detection)
   - [Misc. Notes](#notes)
 
 # Installing (Android Studio)
@@ -171,6 +172,19 @@ public class MeepMeepTesting {
     }
 }
 ```
+
+### Collision detection:
+
+MeepMeep checks each bot's footprint (its width and height, rotated by heading) against the field perimeter, any
+`ObstacleEntity`, and other bots. Nothing needs to be enabled for the perimeter and bots; obstacles are opt-in.
+
+- Parts of a path where the bot would collide are drawn in red.
+- While a bot is colliding during playback, its outline, the perimeter wall it crosses, and the obstacle it touches
+  light up red.
+
+Add obstacles with `ObstacleEntity.circle(meepMeep, center, radius)` or
+`ObstacleEntity.rectangle(meepMeep, center, sizeX, sizeY)` (inches, field coordinates) via `MeepMeep#addEntity(Entity)`.
+They are transparent by default, so only the field background shows them. Pass a `Color` to draw them.
 
 ### Notes:
 
